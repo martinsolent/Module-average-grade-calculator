@@ -248,6 +248,67 @@
     .calc-btn:hover { background: var(--accent); }
     .calc-btn:active { transform: scale(0.99); }
 
+    /* ── Action row (calculate + clear) ── */
+    .action-row {
+      display: flex;
+      gap: 0.75rem;
+      margin-top: 1.25rem;
+    }
+    .action-row .calc-btn { margin-top: 0; flex: 1; }
+
+    .secondary-btn {
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 500;
+      padding: 0.65rem 1.25rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg);
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+      white-space: nowrap;
+    }
+    .secondary-btn:hover { border-color: var(--border-hi); }
+    .secondary-btn:active { transform: scale(0.99); }
+
+    /* ── Export row ── */
+    .export-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 1.25rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+    }
+    .export-row .export-label {
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--muted);
+      margin-right: auto;
+    }
+    .export-btn {
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.8rem;
+      font-weight: 500;
+      padding: 0.4rem 0.8rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg);
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .export-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .export-btn:disabled { opacity: 0.6; cursor: wait; }
+    .export-status {
+      width: 100%;
+      font-size: 0.78rem;
+      color: var(--red);
+      display: none;
+    }
+
     /* ── Result card ── */
     #result-card {
       display: none;
@@ -447,7 +508,10 @@
       <p class="error-msg" id="weightError">Weightings must add up to 100%.</p>
       <p class="error-msg" id="gradeError">All grades must be between 0 and 100.</p>
 
-      <button class="calc-btn" onclick="calculate()">Calculate Module Grade</button>
+      <div class="action-row">
+        <button class="calc-btn" onclick="calculate()">Calculate Module Grade</button>
+        <button class="secondary-btn" onclick="clearAll()" title="Clear all values and start again">Clear / Start again</button>
+      </div>
     </div>
   </div>
 
@@ -481,6 +545,14 @@
         </div>
         <div id="breakdownRows"></div>
       </div>
+
+      <div class="export-row">
+        <span class="export-label">Download results</span>
+        <button class="export-btn" id="exportXlsx" onclick="exportSpreadsheet()">Spreadsheet (.xlsx)</button>
+        <button class="export-btn" id="exportPdf"  onclick="exportPDF()">PDF</button>
+        <button class="export-btn" id="exportJson" onclick="exportJSON()">JSON</button>
+        <p class="export-status" id="exportStatus"></p>
+      </div>
     </div>
   </div>
 
@@ -489,6 +561,7 @@
 <script>
   let numAssessments = 2;
   let isLight = false;
+  let lastResult = null;   // most recent calculation, used by the export buttons
 
   function toggleTheme() {
     isLight = !isLight;
@@ -583,6 +656,18 @@
 
   function hideResult() {
     document.getElementById('result-card').style.display = 'none';
+    lastResult = null;
+  }
+
+  // Wipe everything back to a fresh start (keeps the current 2/3 mode)
+  function clearAll() {
+    document.getElementById('moduleName').value = '';
+    buildGrid();          // resets names, default weights, and empties grades
+    hideResult();
+    clearErrors();
+    document.getElementById('exportStatus').style.display = 'none';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    document.getElementById('moduleName').focus();
   }
 
   function calculate() {
@@ -663,9 +748,169 @@
       <span class="cell ${gradeInfo.cls}">${score.toFixed(1)}%</span>`;
     rows.appendChild(totRow);
 
+    lastResult = {
+      module: modName,
+      calculatedAt: new Date().toISOString(),
+      assessments: assessments.map(a => ({
+        name: a.name,
+        weight: a.weight,
+        grade: a.grade,
+        contribution: Math.round(a.grade * a.weight / 10) / 10
+      })),
+      totalWeight: 100,
+      score,
+      grade: gradeInfo.letter,
+      classification: gradeInfo.label
+    };
+    document.getElementById('exportStatus').style.display = 'none';
+
     const rc = document.getElementById('result-card');
     rc.style.display = 'block';
     rc.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  /* ── Exports ── */
+
+  function safeFileName() {
+    const base = (lastResult && lastResult.module) || 'module-results';
+    return base.replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'module-results';
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function showExportError(msg) {
+    const el = document.getElementById('exportStatus');
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+
+  // Load a script from a CDN only when it's first needed
+  const loadedScripts = {};
+  function loadScript(src) {
+    if (!loadedScripts[src]) {
+      loadedScripts[src] = new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.src = src;
+        s.onload = resolve;
+        s.onerror = () => { delete loadedScripts[src]; reject(new Error('Could not load ' + src)); };
+        document.head.appendChild(s);
+      });
+    }
+    return loadedScripts[src];
+  }
+
+  async function withBusy(btnId, fn) {
+    if (!lastResult) { showExportError('Calculate a module grade first.'); return; }
+    const btn = document.getElementById(btnId);
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Preparing…';
+    document.getElementById('exportStatus').style.display = 'none';
+    try {
+      await fn();
+    } catch (err) {
+      console.error(err);
+      showExportError('Download failed. The spreadsheet and PDF options need an internet connection the first time they are used.');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+  }
+
+  function exportJSON() {
+    withBusy('exportJson', async () => {
+      const blob = new Blob([JSON.stringify(lastResult, null, 2)], { type: 'application/json' });
+      downloadBlob(blob, safeFileName() + '.json');
+    });
+  }
+
+  function exportSpreadsheet() {
+    withBusy('exportXlsx', async () => {
+      await loadScript('https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js');
+      const r = lastResult;
+      const rows = [
+        ['Module', r.module],
+        ['Calculated', new Date(r.calculatedAt).toLocaleString('en-GB')],
+        [],
+        ['Assessment', 'Weight (%)', 'Grade (%)', 'Contribution (pts)'],
+      ];
+      r.assessments.forEach(a => rows.push([a.name, a.weight, a.grade, a.contribution]));
+      const firstData = 5, lastData = 4 + r.assessments.length;   // 1-based sheet rows
+      rows.push(['Total', 100, '', r.score]);
+      rows.push([]);
+      rows.push(['Weighted average', r.score]);
+      rows.push(['Grade', r.grade]);
+      rows.push(['Classification', r.classification]);
+
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      // Live formulas so the sheet still works if someone edits a grade
+      for (let row = firstData; row <= lastData; row++) {
+        ws['D' + row] = { t: 'n', v: r.assessments[row - firstData].contribution, f: `ROUND(B${row}*C${row}/100,1)` };
+      }
+      const totalRow = lastData + 1;
+      ws['B' + totalRow] = { t: 'n', v: 100, f: `SUM(B${firstData}:B${lastData})` };
+      ws['D' + totalRow] = { t: 'n', v: r.score, f: `ROUND(SUMPRODUCT(B${firstData}:B${lastData},C${firstData}:C${lastData})/100,1)` };
+      ws['B' + (totalRow + 2)] = { t: 'n', v: r.score, f: `D${totalRow}` };
+      ws['!cols'] = [{ wch: 28 }, { wch: 12 }, { wch: 12 }, { wch: 18 }];
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Module grade');
+      XLSX.writeFile(wb, safeFileName() + '.xlsx');
+    });
+  }
+
+  function exportPDF() {
+    withBusy('exportPdf', async () => {
+      await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+      await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
+      const r = lastResult;
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(18);
+      doc.text(r.module, 20, 25);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(10);
+      doc.setTextColor(100);
+      doc.text('Module Grade Calculator  ·  ' + new Date(r.calculatedAt).toLocaleString('en-GB'), 20, 32);
+
+      doc.setTextColor(0);
+      doc.setFontSize(12);
+      doc.text('Weighted average', 20, 46);
+      doc.text('Module grade', 110, 46);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(26);
+      doc.text(r.score.toFixed(1), 20, 58);
+      doc.text(r.grade, 110, 58);
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(11);
+      doc.text('out of 100', 20, 65);
+      doc.text(r.classification, 110, 65);
+
+      doc.autoTable({
+        startY: 75,
+        head: [['Assessment', 'Weight', 'Grade', 'Contribution']],
+        body: r.assessments.map(a => [a.name, a.weight + '%', a.grade + '%', a.contribution.toFixed(1) + ' pts']),
+        foot: [['Total', '100%', '', r.score.toFixed(1) + '%']],
+        theme: 'grid',
+        headStyles: { fillColor: [31, 111, 235] },
+        footStyles: { fillColor: [240, 242, 245], textColor: 20, fontStyle: 'bold' },
+        columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' } },
+        margin: { left: 20, right: 20 }
+      });
+
+      doc.save(safeFileName() + '.pdf');
+    });
   }
 
   // Initialise

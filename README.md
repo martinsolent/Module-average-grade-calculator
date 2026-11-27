@@ -21,6 +21,13 @@ The UI and logic are contained entirely in [`index.html`](index.html) (HTML + CS
   - **F (Fail)**: < 40
 - **Results breakdown**: shows each assessment’s contribution to the final score.
 - **Light/Dark theme toggle**.
+- **Clear / Start again** button: empties the module name and grades, puts the assessment names and weightings back to their defaults, and hides the results.
+- **Download results** in three formats once a grade has been calculated:
+  - **Spreadsheet (.xlsx)**: the breakdown with live formulas, so editing a grade in Excel updates the total.
+  - **PDF**: a one-page A4 summary with the score, grade and breakdown table.
+  - **JSON**: the raw inputs and results, handy for importing elsewhere.
+
+  The spreadsheet and PDF options load [SheetJS](https://sheetjs.com/) and [jsPDF](https://github.com/parallax/jsPDF) from a CDN the first time they're clicked, so they need an internet connection. JSON export and the rest of the calculator work offline.
 
 ## How it works
 
