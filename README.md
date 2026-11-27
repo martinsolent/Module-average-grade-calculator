@@ -4,10 +4,17 @@ A single-page web app for students to work out their module marks and keep track
 
 Students fill in one module when its results come out. They see the module mark straight away, can download their results, and come back later to add the next module by loading a saved file. The page never stores anything, so all the data stays in the file the student downloads.
 
-Everything lives in one file, [`index.html`](index.html), written in plain HTML, CSS and JavaScript. There's no build step and no server.
+The whole app is one file, [`index.html`](index.html), written in plain HTML, CSS and JavaScript. There's no build step and no server.
+
+**Try it:** [martinsolent.github.io/Module-average-grade-calculator](https://martinsolent.github.io/Module-average-grade-calculator/)
+
+## Video walkthrough
+
+A 95-second narrated video takes students through every step: filling in a module, saving the JSON file, loading it again later, adding more modules and seeing the year grade. It plays at the top of the app page, and you can also [download the MP4](outputs/module-grade-calculator-walkthrough.mp4) to use elsewhere, for example in Moodle or a lecture.
 
 ## What it does
 
+- **Video walkthrough.** A short narrated video at the top of the page shows each step.
 - **One module at a time.** The page opens with a single module. Students add more with **+ Add another module** as the year goes on, up to six. The ✕ on a module removes it.
 - **Module marks.** Each module has a name, a credit value (20 by default) and either two or three assessments. Each assessment has a name, a weighting and a grade. The module mark appears on the card as soon as every grade is filled in.
 - **Results as you go.** Underneath the modules, a results card shows the average across every complete module, the grade it equates to, and a table of module marks. It updates as the student types, so there's no Calculate button.
@@ -23,7 +30,7 @@ Everything lives in one file, [`index.html`](index.html), written in plain HTML,
 
 ## Using it through the year
 
-These steps are also shown at the top of the page.
+These steps are also shown on the page, just under the video.
 
 1. **First result:** open the page and fill in the module. When every grade is in, the module mark and the download buttons appear.
 2. **Save your progress:** click **JSON** and keep the file somewhere safe, such as OneDrive. Download the PDF or spreadsheet as well if you'd like a copy to read or print.
@@ -75,4 +82,7 @@ The JSON file holds the date it was saved, the overall average and grade, and ea
 ## Files
 
 - `index.html`: the whole app (layout, styling and logic)
+- `outputs/module-grade-calculator-walkthrough.mp4`: the narrated walkthrough video shown on the page
+- `outputs/walkthrough-poster.jpg`: the still shown on the video before it plays
+- `outputs/voice-samples-george-then-emma.mp3`: two narration voice samples used when choosing the video's voice (not used by the app)
 - `README.md`: this file

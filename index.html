@@ -466,6 +466,21 @@
       .breakdown-row { grid-template-columns: 1fr 70px 70px 90px; }
     }
 
+    /* ── Walkthrough video ── */
+    .video-card video {
+      display: block;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #000;
+      border-radius: 6px;
+    }
+    .video-card .card-body { padding: 1rem 1.25rem 1.25rem; }
+    .video-length {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
     /* ── Intro / instructions card ── */
     .intro-steps {
       margin: 0.25rem 0 1rem 1.2rem;
@@ -591,6 +606,21 @@
 </header>
 
 <div class="container">
+
+  <!-- Walkthrough video -->
+  <div class="card video-card">
+    <div class="card-header">
+      <span class="card-title">Watch how it works</span>
+      <span class="video-length">1:35</span>
+    </div>
+    <div class="card-body">
+      <video controls playsinline preload="metadata" poster="outputs/walkthrough-poster.jpg"
+             aria-label="Narrated walkthrough of the Module Grade Calculator">
+        <source src="outputs/module-grade-calculator-walkthrough.mp4" type="video/mp4" />
+        Your browser can't play this video. <a href="outputs/module-grade-calculator-walkthrough.mp4">Download the walkthrough (MP4)</a>.
+      </video>
+    </div>
+  </div>
 
   <!-- Instructions + load saved file -->
   <div class="card">
