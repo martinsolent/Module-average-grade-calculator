@@ -465,6 +465,71 @@
       .result-grid { grid-template-columns: 1fr; }
       .breakdown-row { grid-template-columns: 1fr 70px 70px 90px; }
     }
+
+    /* ── Multi-module layout ── */
+    .modules { display: flex; flex-direction: column; gap: 1.25rem; }
+    .card-header { flex-wrap: wrap; }
+    .header-actions { display: flex; align-items: center; gap: 0.5rem; }
+
+    .module-name-row {
+      display: grid;
+      grid-template-columns: 1fr 120px;
+      gap: 0.75rem;
+    }
+
+    .icon-btn {
+      font-size: 0.8rem;
+      width: 30px;
+      height: 30px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg);
+      color: var(--muted);
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .icon-btn:hover:not(:disabled) { border-color: var(--red); color: var(--red); }
+    .icon-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .add-module-btn {
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 500;
+      padding: 0.75rem 1rem;
+      border: 1px dashed var(--border-hi);
+      border-radius: var(--radius);
+      background: transparent;
+      color: var(--accent);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .add-module-btn:hover:not(:disabled) { border-color: var(--accent); background: var(--surface); }
+    .add-module-btn:disabled { color: var(--muted); cursor: not-allowed; }
+
+    .module-result {
+      display: none;
+      align-items: center;
+      gap: 0.6rem;
+      margin-top: 0.75rem;
+      padding: 0.6rem 0.85rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--bg);
+      font-size: 0.82rem;
+    }
+    .module-result .label { color: var(--muted); }
+    .module-result .mark {
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 600;
+      font-size: 1.05rem;
+      margin-left: auto;
+    }
+    .module-result .grade-badge { margin-top: 0; }
+
+    @media (max-width: 520px) {
+      .module-name-row { grid-template-columns: 1fr 90px; }
+      .action-row { flex-direction: column; }
+    }
   </style>
 </head>
 <body>
@@ -472,7 +537,7 @@
 <header>
   <div class="header-text">
     <h1>Module Grade Calculator</h1>
-    <p>Enter assessment names, weightings, and grades to calculate the overall module mark.</p>
+    <p>Add each module's weightings and grades (between 4 and 6 modules) to work out every module mark and the overall grade for the year.</p>
   </div>
   <button class="theme-toggle" onclick="toggleTheme()" id="themeBtn" title="Toggle light/dark mode">
     <span class="icon" id="themeIcon">☀️</span>
@@ -482,53 +547,35 @@
 
 <div class="container">
 
-  <!-- Config card -->
+  <!-- Module cards are rendered here -->
+  <div class="modules" id="modules"></div>
+
+  <button class="add-module-btn" id="addModuleBtn" onclick="addModule()">+ Add module</button>
+
   <div class="card">
-    <div class="card-header">
-      <span class="card-title">Configuration</span>
-      <div class="mode-toggle">
-        <button class="mode-btn active" data-n="2" onclick="setMode(2)">2 Assessments</button>
-        <button class="mode-btn"        data-n="3" onclick="setMode(3)">3 Assessments</button>
-      </div>
-    </div>
     <div class="card-body">
-
-      <div class="module-name-row">
-        <label class="field-label" for="moduleName">Module name</label>
-        <input type="text" id="moduleName" placeholder="e.g. Introduction to Programming" />
-      </div>
-
-      <div class="assessments-grid" id="assessmentsGrid"></div>
-
-      <div class="weight-sum" id="weightSum">
-        <span class="dot" id="weightDot" style="background:var(--muted)"></span>
-        <span class="label">Total weighting</span>
-        <span class="val" id="weightVal">0%</span>
-      </div>
-      <p class="error-msg" id="weightError">Weightings must add up to 100%.</p>
-      <p class="error-msg" id="gradeError">All grades must be between 0 and 100.</p>
-
-      <div class="action-row">
-        <button class="calc-btn" onclick="calculate()">Calculate Module Grade</button>
+      <div class="action-row" style="margin-top:0">
+        <button class="calc-btn" onclick="calculateYear()">Calculate Year Grade</button>
         <button class="secondary-btn" onclick="clearAll()" title="Clear all values and start again">Clear / Start again</button>
       </div>
+      <p class="error-msg" id="yearError" style="margin-top:0.75rem">Some modules need fixing first. Check the messages in red above.</p>
     </div>
   </div>
 
-  <!-- Result card -->
+  <!-- Year result card -->
   <div class="card" id="result-card">
     <div class="card-header">
-      <span class="card-title" id="resultModuleName">Results</span>
+      <span class="card-title">Year results</span>
     </div>
     <div class="card-body">
       <div class="result-grid">
         <div class="result-stat">
-          <div class="stat-label">Weighted average</div>
+          <div class="stat-label">Year average</div>
           <div class="stat-value" id="resScore">—</div>
-          <div class="stat-sub">out of 100</div>
+          <div class="stat-sub" id="resCredits">credit-weighted, out of 100</div>
         </div>
         <div class="result-stat">
-          <div class="stat-label">Module grade</div>
+          <div class="stat-label">Year grade</div>
           <div class="stat-value" id="resGradeLetter" style="font-size:2.5rem">—</div>
           <div>
             <span class="grade-badge" id="resBadge">—</span>
@@ -538,10 +585,10 @@
 
       <div class="breakdown">
         <div class="breakdown-row header">
-          <span class="cell">Assessment</span>
-          <span class="cell">Weight</span>
+          <span class="cell">Module</span>
+          <span class="cell">Credits</span>
+          <span class="cell">Mark</span>
           <span class="cell">Grade</span>
-          <span class="cell">Contribution</span>
         </div>
         <div id="breakdownRows"></div>
       </div>
@@ -559,16 +606,11 @@
 </div>
 
 <script>
-  let numAssessments = 2;
-  let isLight = false;
-  let lastResult = null;   // most recent calculation, used by the export buttons
-
-  function toggleTheme() {
-    isLight = !isLight;
-    document.body.classList.toggle('light', isLight);
-    document.getElementById('themeIcon').textContent  = isLight ? '🌙' : '☀️';
-    document.getElementById('themeLabel').textContent = isLight ? 'Dark mode' : 'Light mode';
-  }
+  const MIN_MODULES = 4;
+  const MAX_MODULES = 6;
+  const DEFAULT_CREDITS = 20;
+  const DEFAULT_WEIGHTS = { 2: [40, 60], 3: [30, 40, 30] };
+  const DEFAULT_NAMES   = ['Coursework', 'Practical', 'Final Exam'];
 
   const GRADES = [
     { min: 70, letter: 'A',  label: 'First Class',          cls: 'c-green',  badge: 'bg-green'  },
@@ -578,191 +620,319 @@
     { min: 0,  letter: 'F',  label: 'Fail',                  cls: 'c-red',    badge: 'bg-red'    },
   ];
 
-  function getGrade(score) {
-    return GRADES.find(g => score >= g.min);
+  let modules = [];
+  let nextId = 1;
+  let isLight = false;
+  let lastResult = null;   // most recent year calculation, used by the export buttons
+
+  /* ── Helpers ── */
+
+  function toggleTheme() {
+    isLight = !isLight;
+    document.body.classList.toggle('light', isLight);
+    document.getElementById('themeIcon').textContent  = isLight ? '🌙' : '☀️';
+    document.getElementById('themeLabel').textContent = isLight ? 'Dark mode' : 'Light mode';
   }
 
-  function setMode(n) {
-    numAssessments = n;
-    document.querySelectorAll('.mode-btn').forEach(b => {
-      b.classList.toggle('active', parseInt(b.dataset.n) === n);
-    });
-    buildGrid();
-    hideResult();
-    clearErrors();
+  function getGrade(score) { return GRADES.find(g => score >= g.min); }
+  function round1(x) { return Math.round(x * 10) / 10; }
+  function esc(str) {
+    return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
-  function buildGrid() {
-    const grid = document.getElementById('assessmentsGrid');
-    grid.innerHTML = '';
+  function makeAssessments(n, old = []) {
+    return DEFAULT_WEIGHTS[n].map((w, i) => ({
+      name:   old[i] ? old[i].name  : DEFAULT_NAMES[i],
+      weight: w,
+      grade:  old[i] ? old[i].grade : ''
+    }));
+  }
 
-    const defaults = [
-      { name: 'Coursework',    w: numAssessments === 2 ? 40 : 30 },
-      { name: 'Practical',     w: numAssessments === 2 ? 60 : 40 },
-      { name: 'Final Exam',    w: 30 },
-    ];
+  function newModule() {
+    return { id: nextId++, name: '', credits: DEFAULT_CREDITS, n: 2, assessments: makeAssessments(2) };
+  }
 
-    for (let i = 0; i < numAssessments; i++) {
-      const d = defaults[i];
-      const row = document.createElement('div');
-      row.className = 'assessment-row';
-      row.innerHTML = `
-        <div>
-          <span class="assessment-index">Assessment ${i + 1}</span>
-          <input type="text" id="name${i}" placeholder="${d.name}" value="${d.name}" />
+  function moduleById(id) { return modules.find(m => m.id === id); }
+  function cardFor(m) { return document.querySelector(`.module-card[data-id="${m.id}"]`); }
+
+  /* ── Rendering ── */
+
+  function renderModules() {
+    const wrap = document.getElementById('modules');
+    wrap.innerHTML = '';
+
+    modules.forEach((m, mi) => {
+      const card = document.createElement('div');
+      card.className = 'card module-card';
+      card.dataset.id = m.id;
+      const p = `m${m.id}`;
+      card.innerHTML = `
+        <div class="card-header">
+          <span class="card-title">Module ${mi + 1}</span>
+          <div class="header-actions">
+            <div class="mode-toggle">
+              <button class="mode-btn ${m.n === 2 ? 'active' : ''}" data-action="mode" data-n="2">2 Assessments</button>
+              <button class="mode-btn ${m.n === 3 ? 'active' : ''}" data-action="mode" data-n="3">3 Assessments</button>
+            </div>
+            <button class="icon-btn" data-action="remove" ${modules.length <= MIN_MODULES ? 'disabled' : ''}
+              title="${modules.length <= MIN_MODULES ? 'A year needs at least 4 modules' : 'Remove this module'}"
+              aria-label="Remove module ${mi + 1}">✕</button>
+          </div>
         </div>
-        <div>
-          <label class="field-label" for="weight${i}">Weight (%)</label>
-          <input type="number" id="weight${i}" min="0" max="100" placeholder="0" value="${d.w}" oninput="updateWeightSum()" />
-        </div>
-        <div>
-          <label class="field-label" for="grade${i}">Grade (%)</label>
-          <input type="number" id="grade${i}" min="0" max="100" placeholder="0" />
+        <div class="card-body">
+          <div class="module-name-row">
+            <div>
+              <label class="field-label" for="${p}-name">Module name</label>
+              <input type="text" id="${p}-name" data-field="name" value="${esc(m.name)}" placeholder="e.g. Introduction to Programming" />
+            </div>
+            <div>
+              <label class="field-label" for="${p}-credits">Credits</label>
+              <input type="number" id="${p}-credits" data-field="credits" min="1" value="${esc(m.credits)}" />
+            </div>
+          </div>
+
+          <div class="assessments-grid">
+            ${m.assessments.map((a, i) => `
+              <div class="assessment-row">
+                <div>
+                  <label class="assessment-index" for="${p}-a${i}-name">Assessment ${i + 1}</label>
+                  <input type="text" id="${p}-a${i}-name" data-field="a-name" data-i="${i}" value="${esc(a.name)}" placeholder="${DEFAULT_NAMES[i]}" />
+                </div>
+                <div>
+                  <label class="field-label" for="${p}-a${i}-weight">Weight (%)</label>
+                  <input type="number" id="${p}-a${i}-weight" data-field="a-weight" data-i="${i}" min="0" max="100" placeholder="0" value="${esc(a.weight)}" />
+                </div>
+                <div>
+                  <label class="field-label" for="${p}-a${i}-grade">Grade (%)</label>
+                  <input type="number" id="${p}-a${i}-grade" data-field="a-grade" data-i="${i}" min="0" max="100" placeholder="0" value="${esc(a.grade)}" />
+                </div>
+              </div>`).join('')}
+          </div>
+
+          <div class="weight-sum">
+            <span class="dot" data-role="wdot" style="background:var(--muted)"></span>
+            <span class="label">Total weighting</span>
+            <span class="val" data-role="wval">0%</span>
+          </div>
+          <p class="error-msg" data-role="error"></p>
+          <div class="module-result" data-role="result"></div>
         </div>`;
-      grid.appendChild(row);
-    }
-    updateWeightSum();
+      wrap.appendChild(card);
+      updateWeightSum(m);
+    });
+
+    const addBtn = document.getElementById('addModuleBtn');
+    addBtn.disabled = modules.length >= MAX_MODULES;
+    addBtn.textContent = modules.length >= MAX_MODULES
+      ? `Maximum of ${MAX_MODULES} modules reached`
+      : `+ Add module (${modules.length} of ${MAX_MODULES})`;
   }
 
-  function updateWeightSum() {
-    let total = 0;
-    for (let i = 0; i < numAssessments; i++) {
-      const v = parseFloat(document.getElementById(`weight${i}`).value) || 0;
-      total += v;
-    }
-    const dot   = document.getElementById('weightDot');
-    const val   = document.getElementById('weightVal');
+  function updateWeightSum(m) {
+    const card = cardFor(m);
+    const total = m.assessments.reduce((s, a) => s + (parseFloat(a.weight) || 0), 0);
+    const dot = card.querySelector('[data-role="wdot"]');
+    const val = card.querySelector('[data-role="wval"]');
     val.textContent = total + '%';
-    if (total === 100) {
-      dot.style.background = 'var(--green)';
-      val.style.color = 'var(--green)';
-    } else if (total > 100) {
-      dot.style.background = 'var(--red)';
-      val.style.color = 'var(--red)';
-    } else {
-      dot.style.background = 'var(--yellow)';
-      val.style.color = 'var(--yellow)';
-    }
+    const colour = total === 100 ? 'var(--green)' : total > 100 ? 'var(--red)' : 'var(--yellow)';
+    dot.style.background = colour;
+    val.style.color = colour;
   }
 
-  function clearErrors() {
-    document.getElementById('weightError').style.display = 'none';
-    document.getElementById('gradeError').style.display  = 'none';
-    for (let i = 0; i < numAssessments; i++) {
-      document.getElementById(`weight${i}`).classList.remove('error');
-      document.getElementById(`grade${i}`).classList.remove('error');
-    }
+  function clearModuleErrors(card) {
+    card.querySelectorAll('input.error').forEach(i => i.classList.remove('error'));
+    const err = card.querySelector('[data-role="error"]');
+    err.style.display = 'none';
+    err.innerHTML = '';
   }
 
-  function hideResult() {
+  function hideResults() {
     document.getElementById('result-card').style.display = 'none';
+    document.getElementById('yearError').style.display = 'none';
+    document.getElementById('exportStatus').style.display = 'none';
+    document.querySelectorAll('.module-result').forEach(r => { r.style.display = 'none'; r.innerHTML = ''; });
     lastResult = null;
   }
 
-  // Wipe everything back to a fresh start (keeps the current 2/3 mode)
-  function clearAll() {
-    document.getElementById('moduleName').value = '';
-    buildGrid();          // resets names, default weights, and empties grades
-    hideResult();
-    clearErrors();
-    document.getElementById('exportStatus').style.display = 'none';
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-    document.getElementById('moduleName').focus();
+  /* ── Module actions ── */
+
+  function addModule() {
+    if (modules.length >= MAX_MODULES) return;
+    modules.push(newModule());
+    hideResults();
+    renderModules();
+    const cards = document.querySelectorAll('.module-card');
+    const last = cards[cards.length - 1];
+    last.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    last.querySelector('[data-field="name"]').focus({ preventScroll: true });
   }
 
-  function calculate() {
-    clearErrors();
+  function removeModule(m) {
+    if (modules.length <= MIN_MODULES) return;
+    modules = modules.filter(x => x !== m);
+    hideResults();
+    renderModules();
+  }
 
-    let totalWeight = 0;
-    let gradeValid  = true;
-    const assessments = [];
+  function setMode(m, n) {
+    if (m.n === n) return;
+    m.n = n;
+    m.assessments = makeAssessments(n, m.assessments);
+    hideResults();
+    renderModules();
+  }
 
-    for (let i = 0; i < numAssessments; i++) {
-      const name   = document.getElementById(`name${i}`).value.trim() || `Assessment ${i + 1}`;
-      const weight = parseFloat(document.getElementById(`weight${i}`).value);
-      const grade  = parseFloat(document.getElementById(`grade${i}`).value);
+  // Wipe everything back to a fresh start
+  function clearAll() {
+    nextId = 1;
+    modules = Array.from({ length: MIN_MODULES }, newModule);
+    renderModules();
+    hideResults();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    document.querySelector('[data-field="name"]').focus({ preventScroll: true });
+  }
 
-      if (isNaN(grade) || grade < 0 || grade > 100) {
-        document.getElementById(`grade${i}`).classList.add('error');
-        gradeValid = false;
+  // One listener for every input inside the module cards
+  document.getElementById('modules').addEventListener('input', e => {
+    const card = e.target.closest('.module-card');
+    if (!card) return;
+    const m = moduleById(parseInt(card.dataset.id));
+    const field = e.target.dataset.field;
+    const i = parseInt(e.target.dataset.i);
+    const v = e.target.value;
+    if (field === 'name')     m.name = v;
+    if (field === 'credits')  m.credits = v;
+    if (field === 'a-name')   m.assessments[i].name = v;
+    if (field === 'a-weight') { m.assessments[i].weight = v; updateWeightSum(m); }
+    if (field === 'a-grade')  m.assessments[i].grade = v;
+    e.target.classList.remove('error');
+    if (lastResult) hideResults();   // results are out of date once anything changes
+  });
+
+  document.getElementById('modules').addEventListener('click', e => {
+    const btn = e.target.closest('[data-action]');
+    if (!btn) return;
+    const m = moduleById(parseInt(btn.closest('.module-card').dataset.id));
+    if (btn.dataset.action === 'mode')   setMode(m, parseInt(btn.dataset.n));
+    if (btn.dataset.action === 'remove') removeModule(m);
+  });
+
+  /* ── Calculation ── */
+
+  function calculateYear() {
+    hideResults();
+    let firstBad = null;
+    const results = [];
+
+    modules.forEach((m, mi) => {
+      const card = cardFor(m);
+      clearModuleErrors(card);
+      const errors = [];
+
+      const credits = parseFloat(m.credits);
+      if (!(credits > 0)) {
+        errors.push('Credits must be more than 0.');
+        card.querySelector('[data-field="credits"]').classList.add('error');
       }
-      totalWeight += (isNaN(weight) ? 0 : weight);
-      assessments.push({ name, weight: isNaN(weight) ? 0 : weight, grade: isNaN(grade) ? null : grade });
-    }
 
-    if (Math.abs(totalWeight - 100) > 0.001) {
-      document.getElementById('weightError').style.display = 'block';
-      for (let i = 0; i < numAssessments; i++) {
-        document.getElementById(`weight${i}`).classList.add('error');
+      const weights = m.assessments.map(a => parseFloat(a.weight));
+      const totalWeight = weights.reduce((s, w) => s + (isNaN(w) ? 0 : w), 0);
+      if (Math.abs(totalWeight - 100) > 0.001) {
+        errors.push('Weightings must add up to 100%.');
+        card.querySelectorAll('[data-field="a-weight"]').forEach(i => i.classList.add('error'));
       }
-      return;
-    }
 
-    if (!gradeValid) {
-      document.getElementById('gradeError').style.display = 'block';
-      return;
-    }
+      const grades = m.assessments.map(a => parseFloat(a.grade));
+      grades.forEach((g, i) => {
+        if (isNaN(g) || g < 0 || g > 100) {
+          card.querySelector(`[data-field="a-grade"][data-i="${i}"]`).classList.add('error');
+        }
+      });
+      if (grades.some(g => isNaN(g) || g < 0 || g > 100)) errors.push('All grades must be between 0 and 100.');
 
-    // Calculate
-    let weighted = 0;
-    assessments.forEach(a => { weighted += (a.grade * a.weight) / 100; });
-    const score = Math.round(weighted * 10) / 10;
-    const gradeInfo = getGrade(score);
-    const modName = document.getElementById('moduleName').value.trim() || 'Module Results';
+      if (errors.length) {
+        const err = card.querySelector('[data-role="error"]');
+        err.innerHTML = errors.map(esc).join('<br>');
+        err.style.display = 'block';
+        if (!firstBad) firstBad = card;
+        return;
+      }
 
-    // Render result
-    document.getElementById('resultModuleName').textContent = modName;
-    document.getElementById('resScore').textContent = score.toFixed(1);
-    document.getElementById('resScore').className   = `stat-value ${gradeInfo.cls}`;
-    document.getElementById('resGradeLetter').textContent = gradeInfo.letter;
-    document.getElementById('resGradeLetter').className   = `stat-value ${gradeInfo.cls}`;
+      const score = round1(grades.reduce((s, g, i) => s + g * weights[i] / 100, 0));
+      const g = getGrade(score);
+      results.push({
+        module: m.name.trim() || `Module ${mi + 1}`,
+        credits,
+        score,
+        grade: g.letter,
+        classification: g.label,
+        assessments: m.assessments.map((a, i) => ({
+          name: a.name.trim() || `Assessment ${i + 1}`,
+          weight: weights[i],
+          grade: grades[i],
+          contribution: round1(grades[i] * weights[i] / 100)
+        }))
+      });
 
-    const badge = document.getElementById('resBadge');
-    badge.textContent  = gradeInfo.label;
-    badge.className    = `grade-badge ${gradeInfo.badge}`;
-
-    // Breakdown rows
-    const rows = document.getElementById('breakdownRows');
-    rows.innerHTML = '';
-    assessments.forEach(a => {
-      const contrib = (a.grade * a.weight / 100).toFixed(1);
-      const row = document.createElement('div');
-      row.className = 'breakdown-row';
-      row.innerHTML = `
-        <span class="cell">${a.name}</span>
-        <span class="cell">${a.weight}%</span>
-        <span class="cell">${a.grade}%</span>
-        <span class="cell">${contrib} pts</span>`;
-      rows.appendChild(row);
+      const res = card.querySelector('[data-role="result"]');
+      res.innerHTML = `
+        <span class="label">Module mark</span>
+        <span class="mark ${g.cls}">${score.toFixed(1)}</span>
+        <span class="grade-badge ${g.badge}">${g.letter} · ${esc(g.label)}</span>`;
+      res.style.display = 'flex';
     });
 
-    // Totals row
-    const totRow = document.createElement('div');
-    totRow.className = 'breakdown-row';
-    totRow.style.borderTop = '1px solid var(--border-hi)';
-    totRow.style.fontWeight = '600';
-    totRow.innerHTML = `
-      <span class="cell">Total</span>
-      <span class="cell">100%</span>
-      <span class="cell">—</span>
-      <span class="cell ${gradeInfo.cls}">${score.toFixed(1)}%</span>`;
-    rows.appendChild(totRow);
+    if (firstBad) {
+      document.querySelectorAll('.module-result').forEach(r => { r.style.display = 'none'; });
+      document.getElementById('yearError').style.display = 'block';
+      firstBad.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+
+    // Year average = module marks weighted by credits
+    const totalCredits = results.reduce((s, r) => s + r.credits, 0);
+    const yearScore = round1(results.reduce((s, r) => s + r.score * r.credits, 0) / totalCredits);
+    const yg = getGrade(yearScore);
 
     lastResult = {
-      module: modName,
       calculatedAt: new Date().toISOString(),
-      assessments: assessments.map(a => ({
-        name: a.name,
-        weight: a.weight,
-        grade: a.grade,
-        contribution: Math.round(a.grade * a.weight / 10) / 10
-      })),
-      totalWeight: 100,
-      score,
-      grade: gradeInfo.letter,
-      classification: gradeInfo.label
+      year: {
+        score: yearScore,
+        grade: yg.letter,
+        classification: yg.label,
+        totalCredits,
+        moduleCount: results.length,
+        method: 'Credit-weighted average of module marks'
+      },
+      modules: results
     };
-    document.getElementById('exportStatus').style.display = 'none';
+
+    document.getElementById('resScore').textContent = yearScore.toFixed(1);
+    document.getElementById('resScore').className = `stat-value ${yg.cls}`;
+    document.getElementById('resCredits').textContent = `credit-weighted across ${results.length} modules (${totalCredits} credits)`;
+    document.getElementById('resGradeLetter').textContent = yg.letter;
+    document.getElementById('resGradeLetter').className = `stat-value ${yg.cls}`;
+    const badge = document.getElementById('resBadge');
+    badge.textContent = yg.label;
+    badge.className = `grade-badge ${yg.badge}`;
+
+    const rows = document.getElementById('breakdownRows');
+    rows.innerHTML = results.map(r => {
+      const g = getGrade(r.score);
+      return `
+        <div class="breakdown-row">
+          <span class="cell">${esc(r.module)}</span>
+          <span class="cell">${r.credits}</span>
+          <span class="cell">${r.score.toFixed(1)}</span>
+          <span class="cell ${g.cls}">${r.grade}</span>
+        </div>`;
+    }).join('') + `
+      <div class="breakdown-row" style="border-top:1px solid var(--border-hi);font-weight:600">
+        <span class="cell">Year</span>
+        <span class="cell">${totalCredits}</span>
+        <span class="cell ${yg.cls}">${yearScore.toFixed(1)}</span>
+        <span class="cell ${yg.cls}">${yg.letter}</span>
+      </div>`;
 
     const rc = document.getElementById('result-card');
     rc.style.display = 'block';
@@ -771,9 +941,8 @@
 
   /* ── Exports ── */
 
-  function safeFileName() {
-    const base = (lastResult && lastResult.module) || 'module-results';
-    return base.replace(/[^a-z0-9]+/gi, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'module-results';
+  function fileName(ext) {
+    return `year-grade-summary-${new Date().toISOString().slice(0, 10)}.${ext}`;
   }
 
   function downloadBlob(blob, filename) {
@@ -809,7 +978,7 @@
   }
 
   async function withBusy(btnId, fn) {
-    if (!lastResult) { showExportError('Calculate a module grade first.'); return; }
+    if (!lastResult) { showExportError('Calculate the year grade first.'); return; }
     const btn = document.getElementById(btnId);
     const label = btn.textContent;
     btn.disabled = true;
@@ -829,7 +998,7 @@
   function exportJSON() {
     withBusy('exportJson', async () => {
       const blob = new Blob([JSON.stringify(lastResult, null, 2)], { type: 'application/json' });
-      downloadBlob(blob, safeFileName() + '.json');
+      downloadBlob(blob, fileName('json'));
     });
   }
 
@@ -837,34 +1006,44 @@
     withBusy('exportXlsx', async () => {
       await loadScript('https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js');
       const r = lastResult;
+      const when = new Date(r.calculatedAt).toLocaleString('en-GB');
+
+      // Sheet 1: year summary
       const rows = [
-        ['Module', r.module],
-        ['Calculated', new Date(r.calculatedAt).toLocaleString('en-GB')],
+        ['Year grade summary'],
+        ['Calculated', when],
         [],
-        ['Assessment', 'Weight (%)', 'Grade (%)', 'Contribution (pts)'],
+        ['Module', 'Credits', 'Module mark', 'Grade', 'Classification'],
       ];
-      r.assessments.forEach(a => rows.push([a.name, a.weight, a.grade, a.contribution]));
-      const firstData = 5, lastData = 4 + r.assessments.length;   // 1-based sheet rows
-      rows.push(['Total', 100, '', r.score]);
+      r.modules.forEach(m => rows.push([m.module, m.credits, m.score, m.grade, m.classification]));
+      const first = 5, last = 4 + r.modules.length, total = last + 1;
+      rows.push(['Year', 0, 0, r.year.grade, r.year.classification]);
       rows.push([]);
-      rows.push(['Weighted average', r.score]);
-      rows.push(['Grade', r.grade]);
-      rows.push(['Classification', r.classification]);
+      rows.push(['Year average', 0]);
+      rows.push(['Year grade', r.year.grade]);
+      rows.push(['Classification', r.year.classification]);
+      rows.push(['Method', r.year.method]);
 
       const ws = XLSX.utils.aoa_to_sheet(rows);
-      // Live formulas so the sheet still works if someone edits a grade
-      for (let row = firstData; row <= lastData; row++) {
-        ws['D' + row] = { t: 'n', v: r.assessments[row - firstData].contribution, f: `ROUND(B${row}*C${row}/100,1)` };
+      // Live formulas so the sheet still works if someone edits a mark or credits
+      ws['B' + total] = { t: 'n', v: r.year.totalCredits, f: `SUM(B${first}:B${last})` };
+      ws['C' + total] = { t: 'n', v: r.year.score, f: `ROUND(SUMPRODUCT(B${first}:B${last},C${first}:C${last})/SUM(B${first}:B${last}),1)` };
+      ws['B' + (total + 2)] = { t: 'n', v: r.year.score, f: `C${total}` };
+      ws['!cols'] = [{ wch: 30 }, { wch: 10 }, { wch: 13 }, { wch: 8 }, { wch: 22 }];
+
+      // Sheet 2: every assessment
+      const arows = [['Module', 'Assessment', 'Weight (%)', 'Grade (%)', 'Contribution (pts)']];
+      r.modules.forEach(m => m.assessments.forEach(a => arows.push([m.module, a.name, a.weight, a.grade, a.contribution])));
+      const ws2 = XLSX.utils.aoa_to_sheet(arows);
+      for (let row = 2; row <= arows.length; row++) {
+        ws2['E' + row] = { t: 'n', v: arows[row - 1][4], f: `ROUND(C${row}*D${row}/100,1)` };
       }
-      const totalRow = lastData + 1;
-      ws['B' + totalRow] = { t: 'n', v: 100, f: `SUM(B${firstData}:B${lastData})` };
-      ws['D' + totalRow] = { t: 'n', v: r.score, f: `ROUND(SUMPRODUCT(B${firstData}:B${lastData},C${firstData}:C${lastData})/100,1)` };
-      ws['B' + (totalRow + 2)] = { t: 'n', v: r.score, f: `D${totalRow}` };
-      ws['!cols'] = [{ wch: 28 }, { wch: 12 }, { wch: 12 }, { wch: 18 }];
+      ws2['!cols'] = [{ wch: 30 }, { wch: 22 }, { wch: 11 }, { wch: 11 }, { wch: 18 }];
 
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Module grade');
-      XLSX.writeFile(wb, safeFileName() + '.xlsx');
+      XLSX.utils.book_append_sheet(wb, ws, 'Year summary');
+      XLSX.utils.book_append_sheet(wb, ws2, 'Assessments');
+      XLSX.writeFile(wb, fileName('xlsx'));
     });
   }
 
@@ -875,10 +1054,11 @@
       const r = lastResult;
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+      const right = { halign: 'right' };
 
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(18);
-      doc.text(r.module, 20, 25);
+      doc.text('Year grade summary', 20, 25);
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(10);
       doc.setTextColor(100);
@@ -886,35 +1066,58 @@
 
       doc.setTextColor(0);
       doc.setFontSize(12);
-      doc.text('Weighted average', 20, 46);
-      doc.text('Module grade', 110, 46);
+      doc.text('Year average', 20, 46);
+      doc.text('Year grade', 110, 46);
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(26);
-      doc.text(r.score.toFixed(1), 20, 58);
-      doc.text(r.grade, 110, 58);
+      doc.text(r.year.score.toFixed(1), 20, 58);
+      doc.text(r.year.grade, 110, 58);
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(11);
-      doc.text('out of 100', 20, 65);
-      doc.text(r.classification, 110, 65);
+      doc.setFontSize(10);
+      doc.text(`credit-weighted, ${r.year.moduleCount} modules (${r.year.totalCredits} credits)`, 20, 65);
+      doc.text(r.year.classification, 110, 65);
 
       doc.autoTable({
-        startY: 75,
-        head: [['Assessment', 'Weight', 'Grade', 'Contribution']],
-        body: r.assessments.map(a => [a.name, a.weight + '%', a.grade + '%', a.contribution.toFixed(1) + ' pts']),
-        foot: [['Total', '100%', '', r.score.toFixed(1) + '%']],
+        startY: 74,
+        head: [['Module', 'Credits', 'Mark', 'Grade']],
+        body: r.modules.map(m => [m.module, m.credits, m.score.toFixed(1), m.grade]),
+        foot: [['Year', r.year.totalCredits, r.year.score.toFixed(1), r.year.grade]],
         theme: 'grid',
         headStyles: { fillColor: [31, 111, 235] },
         footStyles: { fillColor: [240, 242, 245], textColor: 20, fontStyle: 'bold' },
-        columnStyles: { 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' } },
+        columnStyles: { 1: right, 2: right, 3: right },
         margin: { left: 20, right: 20 }
       });
 
-      doc.save(safeFileName() + '.pdf');
+      let y = doc.lastAutoTable.finalY + 12;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(13);
+      doc.text('Module breakdowns', 20, y);
+      y += 4;
+
+      r.modules.forEach(m => {
+        if (y > 250) { doc.addPage(); y = 20; }
+        doc.autoTable({
+          startY: y + 2,
+          head: [[`${m.module}  (${m.credits} credits)`, 'Weight', 'Grade', 'Contribution']],
+          body: m.assessments.map(a => [a.name, a.weight + '%', a.grade + '%', a.contribution.toFixed(1) + ' pts']),
+          foot: [['Module mark', '100%', '', `${m.score.toFixed(1)}  (${m.grade})`]],
+          theme: 'grid',
+          headStyles: { fillColor: [72, 79, 88] },
+          footStyles: { fillColor: [240, 242, 245], textColor: 20, fontStyle: 'bold' },
+          columnStyles: { 1: right, 2: right, 3: right },
+          margin: { left: 20, right: 20 }
+        });
+        y = doc.lastAutoTable.finalY + 6;
+      });
+
+      doc.save(fileName('pdf'));
     });
   }
 
-  // Initialise
-  buildGrid();
+  // Initialise with the minimum number of modules
+  modules = Array.from({ length: MIN_MODULES }, newModule);
+  renderModules();
 </script>
 </body>
 </html>
