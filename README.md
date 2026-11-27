@@ -1,66 +1,78 @@
 # Module Grade Calculator
 
-A simple single-page web app that helps you calculate each **module mark** from individual assessment grades and weightings, and build up the overall **year grade** one module at a time as results come in (a year has 4 to 6 modules).
+A single-page web app for students to work out their module marks and keep track of their overall grade across the year.
 
-The UI and logic are contained entirely in [`index.html`](index.html) (HTML + CSS + vanilla JavaScript).
+Students fill in one module when its results come out. They see the module mark straight away, can download their results, and come back later to add the next module by loading a saved file. The page never stores anything, so all the data stays in the file the student downloads.
 
-## Features
+Everything lives in one file, [`index.html`](index.html), written in plain HTML, CSS and JavaScript. There's no build step and no server.
 
-- **Builds up through the year**: the page starts with one module. **+ Add another module** adds more, up to 6, and the ✕ on a card removes it (there's always at least one).
-- **Save and carry on later**: the JSON download is a progress file. Next time, **Load saved results (.json)** restores every module from that file so the student can add the next one. Files from the original single-module version also load. Nothing is stored on the site or sent anywhere.
-- **Instructions on the page** explain the save/load cycle. They collapse once a file has been loaded.
-- **2 or 3 assessments per module**: each module has its own switch (e.g. Coursework/Practical or Coursework/Practical/Final Exam).
-- **Module name and credits** for each module. Credits default to 20.
-- **Year grade**: the credit-weighted average of the module marks. Until 4 modules have been entered it's labelled *Average so far* / *Grade so far*, then *Year average* / *Year grade*. Because it's weighted by credits, a 40-credit module counts twice as much as a 20-credit one. If every module has the same credits, this is the same as a plain average.
-- **Automatic weighting check**: shows the total weighting and highlights it until it equals **100%**.
-- **Input validation**:
-  - Weightings must add up to **100%**.
-  - Grades must be between **0 and 100**.
-- **Weighted average calculation**: calculates a final score (rounded to 1 decimal place).
-- **UK-style grade banding** (based on the calculated score):
-  - **A (First Class)**: 70+
-  - **B (Upper Second / 2:1)**: 60–69.9
-  - **C (Lower Second / 2:2)**: 50–59.9
-  - **D (Third Class)**: 40–49.9
-  - **F (Fail)**: < 40
-- **Results**: each module card shows its mark and grade, and the results card lists every module with the average and classification. Changing any value hides the results until you calculate again.
-- **Light/Dark theme toggle**.
-- **Clear / Start again** button: goes back to a single empty module and hides the results. (It doesn't touch any JSON file you've saved.)
-- **Download results** in three formats once there's at least one calculated module:
-  - **Spreadsheet (.xlsx)**: a *Summary* sheet (module marks, credits and a live average formula) and an *Assessments* sheet listing every assessment with its contribution.
-  - **PDF**: the year summary followed by a breakdown table for each module.
-  - **JSON**: the raw inputs and results for the whole year, handy for importing elsewhere.
+## What it does
 
-  The spreadsheet and PDF options load [SheetJS](https://sheetjs.com/) and [jsPDF](https://github.com/parallax/jsPDF) from a CDN the first time they're clicked, so they need an internet connection. JSON export and the rest of the calculator work offline.
+- **One module at a time.** The page opens with a single module. Students add more with **+ Add another module** as the year goes on, up to six. The ✕ on a module removes it.
+- **Module marks.** Each module has a name, a credit value (20 by default) and either two or three assessments. Each assessment has a name, a weighting and a grade. The module mark appears on the card as soon as every grade is filled in.
+- **Results as you go.** Underneath the modules, a results card shows the average across every complete module, the grade it equates to, and a table of module marks. It updates as the student types, so there's no Calculate button.
+- **Stop whenever you like.** The download buttons appear once a single module is complete. Empty or half-finished modules are simply left out and named in a short note, so they never block a download.
+- **Downloads in three formats.**
+  - **JSON**: the progress file used to carry on later.
+  - **PDF**: a summary page with the average and module marks, followed by a breakdown table for each module.
+  - **Spreadsheet (.xlsx)**: a *Summary* sheet with a live formula for the average, and an *Assessments* sheet listing every assessment and its contribution to the module mark.
+- **Carry on later.** **Load saved results (.json)** brings back every module from a saved file, ready for the next one to be added.
+- **Checks as you type.** Weightings must total 100% and grades must be between 0 and 100. A running weighting total turns green at 100%, and problems are shown in red on the module concerned.
+- **Light and dark themes.**
+- **Clear / Start again** goes back to one empty module. It doesn't affect any file already downloaded.
 
-## How it works
+## Using it through the year
 
-1. Enter the module's name and credits, the **weight (%)** for each assessment (the total must be **100%**) and the **grade (%)** for each.
-2. Click **Calculate**, then download the **JSON** file to save progress.
-3. When the next result comes in, open the page, click **Load saved results (.json)**, add another module, calculate, and download a new JSON file.
+These steps are also shown at the top of the page.
 
-The app computes each module mark, rounded to 1 decimal place:
+1. **First result:** open the page and fill in the module. When every grade is in, the module mark and the download buttons appear.
+2. **Save your progress:** click **JSON** and keep the file somewhere safe, such as OneDrive. Download the PDF or spreadsheet as well if you'd like a copy to read or print.
+3. **Next result:** open the page again, click **Load saved results (.json)** and choose the file. Your earlier modules reappear.
+4. Click **+ Add another module**, fill it in, and download a new JSON file. Use the newest file from then on.
 
-\[
-\text{Module mark} = \sum (\text{grade}_i \times \text{weight}_i / 100)
-\]
+Until four modules have been added, the results are labelled *Average so far* and *Grade so far*. From four modules onwards they become *Year average* and *Year grade*.
 
-and then the year average from those module marks:
+The site doesn't keep a copy of anything. If the JSON file is lost, the student has to type their earlier modules in again.
 
-\[
-\text{Year average} = \frac{\sum (\text{module mark}_j \times \text{credits}_j)}{\sum \text{credits}_j}
-\]
+## How the marks are worked out
 
-Module marks and the year average are mapped to a letter grade and label using the thresholds in the `GRADES` array inside `index.html`.
+**Module mark.** Each grade is multiplied by its weighting, and the results are added up and rounded to one decimal place.
 
-## Run locally
+```
+module mark = (grade 1 × weight 1 + grade 2 × weight 2 + ...) / 100
+```
 
-No build step is required.
+For example, 65% coursework weighted at 40% and 72% practical weighted at 60% gives 26.0 + 43.2 = **69.2**.
 
-- Download / clone the repository
-- Open `index.html` in your browser
+**Year average.** The module marks are averaged and weighted by credits, so a 40-credit module counts twice as much as a 20-credit one. If every module carries the same credits, this is the same as a plain average.
 
-## Project structure
+```
+year average = sum of (module mark × credits) / total credits
+```
 
-- `index.html` — the entire app (layout, styling, and logic)
-- `README.md` — project documentation
+**Grade bands.** Both the module marks and the overall average use these bands:
+
+| Mark      | Grade | Classification      |
+|-----------|-------|---------------------|
+| 70+       | A     | First Class         |
+| 60–69.9   | B     | Upper Second (2:1)  |
+| 50–59.9   | C     | Lower Second (2:2)  |
+| 40–49.9   | D     | Third Class         |
+| Below 40  | F     | Fail                |
+
+The bands are set in the `GRADES` array in `index.html` if they need changing.
+
+## Running it
+
+Open `index.html` in a browser. You can also host it with GitHub Pages; no setup is needed beyond turning Pages on for the repository.
+
+The JSON download, file loading and all the calculations work offline. The PDF and spreadsheet buttons load two free libraries, [jsPDF](https://github.com/parallax/jsPDF) and [SheetJS](https://sheetjs.com/), from a CDN the first time they're clicked, so they need an internet connection.
+
+## The saved file
+
+The JSON file holds the date it was saved, the overall average and grade, and each complete module with its name, credits, mark and assessments (name, weight, grade and contribution). Files saved from the earlier one-module version of the calculator can also be loaded.
+
+## Files
+
+- `index.html`: the whole app (layout, styling and logic)
+- `README.md`: this file
